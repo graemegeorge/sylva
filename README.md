@@ -1,135 +1,126 @@
-# Turborepo starter
+# Sylva
 
-This Turborepo starter is maintained by the Turborepo core team.
+**Sylva** is a full-stack showcase application and component system.  
+Its purpose is to demonstrate **end-to-end architecture** across styling, frontend, and backend — built with scalability and maintainability in mind.
 
-## Using this example
+This repository is intentionally public and open source so employers and peers can review how the system is designed, not just the features.
 
-Run the following command:
+---
 
-```sh
-npx create-turbo@latest
-```
+## Why this repo exists
 
-## What's inside?
+The goals of Sylva are:
 
-This Turborepo includes the following packages/apps:
+- **Architecture first:** demonstrate a clear, modular structure that can evolve as technology changes.
+- **Scalability:** prove the ability to swap infrastructure pieces (e.g., Supabase → Neon) without rewriting business logic.
+- **Maintainability:** use ports & adapters, consistent migrations, type-safety, and tested contracts across transports.
+- **Breadth:** showcase expertise across three pillars:
+  - **Styling**: design tokens, CSS variables, Tailwind plugins, CSS Modules.
+  - **Frontend**: React/Next.js (web) and React Native/Expo (native).
+  - **Backend**: REST (MVP), with tRPC and GraphQL layers added later, all backed by Drizzle ORM and Postgres.
 
-### Apps and Packages
+---
 
-- `docs`: a [Next.js](https://nextjs.org/) app
-- `web`: another [Next.js](https://nextjs.org/) app
-- `@repo/ui`: a stub React component library shared by both `web` and `docs` applications
-- `@repo/eslint-config`: `eslint` configurations (includes `eslint-config-next` and `eslint-config-prettier`)
-- `@repo/typescript-config`: `tsconfig.json`s used throughout the monorepo
+## MVP
 
-Each package/app is 100% [TypeScript](https://www.typescriptlang.org/).
+The initial vertical slice is deliberately minimal:
 
-### Utilities
+- A single **Button** component styled via CSS variables and tokens.
+- Clicking the Button triggers a REST call through the SDK to the API.
+- The API updates a counter in the database (`click_counter` table via Drizzle + Supabase) and returns the new value.
+- The client re-renders the updated counter.
 
-This Turborepo has some additional tools already setup for you:
+This tiny feature touches **every layer of the system**:
 
-- [TypeScript](https://www.typescriptlang.org/) for static type checking
-- [ESLint](https://eslint.org/) for code linting
-- [Prettier](https://prettier.io) for code formatting
+- Tokens → Styling → UI → Web app → SDK → REST → API → DataPort → Database.
 
-### Build
+Once this slice is working, new features can be built quickly on top of the same architecture.
 
-To build all apps and packages, run the following command:
+---
 
-```
-cd my-turborepo
+## Directory structure
 
-# With [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation) installed (recommended)
-turbo build
-
-# Without [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation), use your package manager
-npx turbo build
-yarn dlx turbo build
-pnpm exec turbo build
-```
-
-You can build a specific package by using a [filter](https://turborepo.com/docs/crafting-your-repository/running-tasks#using-filters):
+> Note: Packages like `client`, `ui`, and `ports` are split out even though we currently have only one frontend. This ensures clean separation of concerns and allows multiple applications (e.g. Next.js, Expo) to share the same API gateway, UI components, and domain contracts without duplication.
 
 ```
-# With [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation) installed (recommended)
-turbo build --filter=docs
-
-# Without [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation), use your package manager
-npx turbo build --filter=docs
-yarn exec turbo build --filter=docs
-pnpm exec turbo build --filter=docs
+sylva/
+├── apps/ # Applications (runnable targets)
+│ ├── api/ # Shared API service (REST → later tRPC, GraphQL)
+│ ├── web/ # Next.js web client
+│ └── native/ # Expo (React Native) client
+│
+├── packages/ # Shared libraries (published as @sylva/\*)
+│ ├── ports/ # Port interfaces (AuthPort, DataPort, EventsPort)
+│ ├── sdk/ # Typed client for API (REST/tRPC/GraphQL)
+│ ├── ui/ # Headless React components (Button, etc.)
+│ └── tokens/ # Design tokens (CSS variables, Tailwind preset)
+│
+├── services/ # Infrastructure adapters (implement Ports)
+│ └── data-supabase/ # Supabase + Drizzle implementation of DataPort
+│ # (later: data-neon/, auth-supabase/, auth-nextauth/, etc.)
+│
+├── infra/ # Infrastructure configs & migrations
+│ └── migrations/ # SQL migrations (Drizzle-generated, committed)
+│
+├── turbo.json # Turborepo pipeline
+├── tsconfig.base.json # Base TS config
+├── .eslintrc.cjs # Root lint rules
+├── package.json # npm workspaces + scripts
+└── README.md # You are here
 ```
 
-### Develop
+---
 
-To develop all apps and packages, run the following command:
+## Roadmap
 
+- [x] Monorepo scaffolding with Turborepo + npm workspaces.
+- [x] Drizzle schema + Supabase migrations for `click_counter`.
+- [ ] DataPort implementation (`data-supabase`).
+- [ ] REST routes in `apps/api`.
+- [ ] SDK methods for `counter.get` / `counter.increment`.
+- [ ] Web app demo page with Button.
+- [ ] Native app consuming the same SDK.
+- [ ] Expand transports: add tRPC + GraphQL.
+- [ ] Add auth (Supabase → NextAuth).
+- [ ] Add Neon adapter + Edge runtime.
+
+---
+
+## Philosophy
+
+Sylva is not about shipping a polished product.  
+It’s about **demonstrating engineering judgment**:
+
+- Knowing when to use batteries-included (Supabase) vs primitives (Neon).
+- Keeping domain logic behind ports, so transports and infra can change freely.
+- Treating styling as a first-class system, not a by-product.
+- Writing migrations and tests from day one.
+- Documenting decisions for clarity and review.
+
+---
+
+### MVP Data Flow
+
+```text
+[Button Component] (styled via @sylva/tokens + @sylva/ui)
+          │ onClick
+          ▼
+      [@sylva/sdk] (REST client)
+          │ fetch()
+          ▼
+      [apps/api] (Next.js REST route)
+          │ calls
+          ▼
+      [DataPort] (interface in @sylva/ports)
+          │ implemented by
+          ▼
+[services/data-supabase] (Drizzle + Supabase client)
+          │ SQL
+          ▼
+     [Postgres DB] (Supabase-hosted)
+          │ updated value
+          ▼
+      response → all the way back to
+          ▼
+[Button Component re-renders with new count]
 ```
-cd my-turborepo
-
-# With [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation) installed (recommended)
-turbo dev
-
-# Without [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation), use your package manager
-npx turbo dev
-yarn exec turbo dev
-pnpm exec turbo dev
-```
-
-You can develop a specific package by using a [filter](https://turborepo.com/docs/crafting-your-repository/running-tasks#using-filters):
-
-```
-# With [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation) installed (recommended)
-turbo dev --filter=web
-
-# Without [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation), use your package manager
-npx turbo dev --filter=web
-yarn exec turbo dev --filter=web
-pnpm exec turbo dev --filter=web
-```
-
-### Remote Caching
-
-> [!TIP]
-> Vercel Remote Cache is free for all plans. Get started today at [vercel.com](https://vercel.com/signup?/signup?utm_source=remote-cache-sdk&utm_campaign=free_remote_cache).
-
-Turborepo can use a technique known as [Remote Caching](https://turborepo.com/docs/core-concepts/remote-caching) to share cache artifacts across machines, enabling you to share build caches with your team and CI/CD pipelines.
-
-By default, Turborepo will cache locally. To enable Remote Caching you will need an account with Vercel. If you don't have an account you can [create one](https://vercel.com/signup?utm_source=turborepo-examples), then enter the following commands:
-
-```
-cd my-turborepo
-
-# With [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation) installed (recommended)
-turbo login
-
-# Without [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation), use your package manager
-npx turbo login
-yarn exec turbo login
-pnpm exec turbo login
-```
-
-This will authenticate the Turborepo CLI with your [Vercel account](https://vercel.com/docs/concepts/personal-accounts/overview).
-
-Next, you can link your Turborepo to your Remote Cache by running the following command from the root of your Turborepo:
-
-```
-# With [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation) installed (recommended)
-turbo link
-
-# Without [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation), use your package manager
-npx turbo link
-yarn exec turbo link
-pnpm exec turbo link
-```
-
-## Useful Links
-
-Learn more about the power of Turborepo:
-
-- [Tasks](https://turborepo.com/docs/crafting-your-repository/running-tasks)
-- [Caching](https://turborepo.com/docs/crafting-your-repository/caching)
-- [Remote Caching](https://turborepo.com/docs/core-concepts/remote-caching)
-- [Filtering](https://turborepo.com/docs/crafting-your-repository/running-tasks#using-filters)
-- [Configuration Options](https://turborepo.com/docs/reference/configuration)
-- [CLI Usage](https://turborepo.com/docs/reference/command-line-reference)
